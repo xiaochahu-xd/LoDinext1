@@ -12,7 +12,7 @@ python -m pip install -r requirements.txt
 
 ## Weights
 
-Download [lodinext.pth](https://github.com/xiaochahu-xd/lodinext/releases/download/v1.0.0/lodinext.pth) and place it in `weights/`. The file contains the model state dictionary. SHA-256: `e425a4e567b7133f33cbb97f5bad2e189004ad4970f175d59ba468f3c4f5dafd`.
+Run `python download_weights.py` to fetch the parts from [release v1.0.0](https://github.com/xiaochahu-xd/lodinext/releases/tag/v1.0.0) and assemble them into `weights/lodinext.pth`. The script verifies the SHA-256 of the complete model state dictionary: `e425a4e567b7133f33cbb97f5bad2e189004ad4970f175d59ba468f3c4f5dafd`.
 
 ## Prepare inputs
 
