@@ -1,10 +1,11 @@
 """Read split manifests using either supported column convention."""
 
 import csv
+import hashlib
 import json
 from pathlib import Path
 
-from engine.files import sha
+from engine.files import file_digest
 
 
 CLASSES = dict(enumerate(("Band", "2 lobes", "3 lobes", "4 lobes", ">=5 lobes")))
@@ -24,6 +25,8 @@ def read_manifest(path, data_root):
         file_key, label_key = ("image_path", "target_index") if "image_path" in columns else ("filepath", "label")
         if not {"sample_id", file_key, label_key} <= columns:
             raise ValueError(f"Missing sample, path, or label column in {path}")
+        digest_fields = sorted(name for name in columns & hashlib.algorithms_guaranteed
+                               if hashlib.new(name).digest_size >= 32)
         for line, record in enumerate(reader, 2):
             sample_id = record["sample_id"]
             label = int(record[label_key])
@@ -31,12 +34,13 @@ def read_manifest(path, data_root):
                 raise ValueError(f"Invalid sample ID or class at {path}:{line}")
             seen.add(sample_id)
             image = data_root / record[file_key]
-            checksum = record.get("sha256", "").strip().lower()
             if not image.is_file():
                 raise FileNotFoundError(image)
-            if checksum and sha(image) != checksum:
-                raise ValueError(f"Image checksum mismatch at {path}:{line}")
-            rows.append(dict(sample_id=sample_id, filepath=str(image), label=label, sha256=checksum))
+            for name in digest_fields:
+                expected = (record[name] or "").strip().lower()
+                if expected and file_digest(image, name) != expected:
+                    raise ValueError(f"Image content mismatch at {path}:{line}")
+            rows.append(dict(sample_id=sample_id, filepath=str(image), label=label))
     if not rows:
         raise ValueError(f"Empty manifest: {path}")
     return rows

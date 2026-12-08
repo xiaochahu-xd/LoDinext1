@@ -7,15 +7,15 @@ from pathlib import Path
 
 import torch
 
-from engine.files import sha
+from engine.files import file_digest
 
 
 MODEL = "convnextv2_base.fcmae_ft_in1k"
-OFFICIAL_TENSORS_SHA256 = "eb50c579d416c59c40e94173416c84599ef467aa28027485eb871f5ee76440cd"
+EXPECTED_TENSORS = "62b2f3ec9cd4a7af47c094ee6d4f37e68453730b1c3ca0849daf5ccc69e49d26297dda305066ada699fdb4a2f2284acd4ab57d1e44d7bb9c5411bed03c43cb18"
 
 
-def tensor_sha(state):
-    digest = hashlib.sha256()
+def tensor_digest(state):
+    digest = hashlib.blake2b()
     for name, value in sorted(state.items()):
         descriptor = (name, str(value.dtype), list(value.shape))
         digest.update(json.dumps(descriptor, separators=(",", ":")).encode() + b"\n")
@@ -47,12 +47,12 @@ def build_backbone(pretrained_path=None, *, initialize=True):
         return backbone, None
     path = Path(pretrained_path).resolve(strict=True) if pretrained_path is not None else None
     state = offline_state(path) if path else backbone.state_dict()
-    digest = tensor_sha(state)
-    if digest != OFFICIAL_TENSORS_SHA256:
-        raise ValueError(f"Pretrained tensor SHA-256 differs from the verified {MODEL}: {path or 'timm'} ({digest})")
+    digest = tensor_digest(state)
+    if digest != EXPECTED_TENSORS:
+        raise ValueError(f"Pretrained tensors differ from the expected {MODEL}: {path or 'timm'} ({digest})")
     if path:
         backbone.load_state_dict(state, strict=True)
     source = str(path) if path else f"timm:{MODEL}"
-    print(f"[PRETRAINED MATCH] {source} | {len(state)} tensors | SHA-256 {digest}", flush=True)
-    return backbone, dict(source=source, tensors=len(state), tensor_sha256=digest,
-                          file_sha256=sha(path) if path else None)
+    print(f"[PRETRAINED MATCH] {source} | {len(state)} tensors", flush=True)
+    return backbone, dict(source=source, tensors=len(state), tensor_digest=digest,
+                          file_digest=file_digest(path) if path else None)

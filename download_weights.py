@@ -8,7 +8,7 @@ import shutil
 
 
 BASE = "https://github.com/xiaochahu-xd/lodinext/releases/download/v1.0.0"
-DIGEST = "e425a4e567b7133f33cbb97f5bad2e189004ad4970f175d59ba468f3c4f5dafd"
+DIGEST = "0b9934e447a8697b96594602695db4eaca59e76509ad6db2f3e9d7e4cc9c19343f38a60cfd696552045e9b5e2fd32c5f9d5cdf76313133cd822e285ec9bb55ee"
 PARTS = 21
 
 
@@ -24,12 +24,12 @@ def download():
                 print(f"Downloading {name}", flush=True)
                 with urlopen(f"{BASE}/{name}", timeout=180) as src:
                     shutil.copyfileobj(src, dst)
-        h = hashlib.sha256()
+        h = hashlib.blake2b()
         with pending.open("rb") as src:
             for block in iter(lambda: src.read(1024 * 1024), b""):
                 h.update(block)
         if h.hexdigest() != DIGEST:
-            raise ValueError("Checkpoint SHA-256 mismatch")
+            raise ValueError("Incomplete or invalid checkpoint")
         pending.replace(target)
         print(f"Verified {target}")
     finally:

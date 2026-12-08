@@ -5,8 +5,8 @@ import hashlib
 import json
 
 
-def sha(path):
-    digest = hashlib.sha256()
+def file_digest(path, algorithm="blake2b"):
+    digest = hashlib.new(algorithm)
     with path.open("rb") as stream:
         for block in iter(lambda: stream.read(1 << 20), b""):
             digest.update(block)

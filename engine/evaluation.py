@@ -71,8 +71,8 @@ def save_test(out, rows, metrics, name):
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    fields = ("sample_id", "filepath", "true_label", "pred_label", *PROB_FIELDS, "is_correct", "sha256")
-    records = [{**{key: row[key] for key in ("sample_id", "filepath", *PROB_FIELDS, "sha256")},
+    fields = ("sample_id", "filepath", "true_label", "pred_label", *PROB_FIELDS, "is_correct")
+    records = [{**{key: row[key] for key in ("sample_id", "filepath", *PROB_FIELDS)},
                 "true_label": int(row["label"]), "pred_label": int(row["pred_index"]),
                 "is_correct": int(int(row["label"]) == int(row["pred_index"]))} for row in rows]
     write_csv(out / "test_predictions.csv", fields, records)

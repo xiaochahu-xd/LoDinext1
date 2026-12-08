@@ -12,11 +12,11 @@ python -m pip install -r requirements.txt
 
 ## Weights
 
-Run `python download_weights.py` to fetch the parts from [release v1.0.0](https://github.com/xiaochahu-xd/lodinext/releases/tag/v1.0.0) and assemble them into `weights/lodinext.pth`. The script verifies the SHA-256 of the complete model state dictionary: `e425a4e567b7133f33cbb97f5bad2e189004ad4970f175d59ba468f3c4f5dafd`.
+Run `python download_weights.py` to fetch the parts from [release v1.0.0](https://github.com/xiaochahu-xd/lodinext/releases/tag/v1.0.0) and assemble them into `weights/lodinext.pth`.
 
 ## Prepare inputs
 
-Supply a CSV manifest for each split with columns `sample_id,image_path,target_index`. Each row refers to one image. Use unique sample IDs and paths relative to the directory passed as `--data-root`. An optional `sha256` column enables image checksum validation.
+Supply a CSV manifest for each split with columns `sample_id,image_path,target_index`. Each row refers to one image. Use unique sample IDs and paths relative to the directory passed as `--data-root`.
 
 | Class index | Label |
 | ---: | --- |
