@@ -4,7 +4,6 @@ LoDiNeXt classifies neutrophil nuclei into five lobulation classes using a ConvN
 
 ```bash
 python -m pip install -r requirements.txt
-python download_weights.py
 python train.py --help
 python eval.py --help
 ```
