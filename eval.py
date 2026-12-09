@@ -34,7 +34,7 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--checkpoint", type=Path, required=True)
     cli.add_argument("--test-csv", type=Path, required=True)
-    cli.add_argument("--data-root", type=Path, default=Path("."))
+    cli.add_argument("--data-root", type=Path, required=True)
     cli.add_argument("--config", type=Path)
     cli.add_argument("--output-dir", type=Path, required=True)
     cli.add_argument("--device", choices=("cuda", "cpu"), default="cuda")

@@ -80,7 +80,7 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--train-csv", type=Path, required=True)
     cli.add_argument("--val-csv", type=Path, required=True)
-    cli.add_argument("--data-root", type=Path, default=Path("."))
+    cli.add_argument("--data-root", type=Path, required=True)
     cli.add_argument("--config", type=Path)
     cli.add_argument("--pretrained-path", type=Path, help="Local ImageNet backbone weights.")
     cli.add_argument("--output-dir", type=Path, required=True)
