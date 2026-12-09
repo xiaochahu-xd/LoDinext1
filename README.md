@@ -1,6 +1,6 @@
 # LoDiNeXt: A Spatial-Adaptive ConvNeXt Network for Neutrophil Nuclear Lobe Classification
 
-LoDiNeXt is a PyTorch model for five-class neutrophil nuclear lobe classification. It adds the Spatially Adaptive Local–Directional (SALD) module to ConvNeXtV2-Base.
+LoDiNeXt is a PyTorch model for five-class neutrophil nuclear lobe classification. It adds the Spatial-Adaptive Local–Directional (SALD) module to ConvNeXtV2-Base.
 
 ![LoDiNeXt architecture and SALD module](assets/architecture.png)
 
@@ -49,6 +49,6 @@ Training uses validation accuracy for checkpoint selection and early stopping. R
 
 The clinical single-cell microscopy dataset and trained LoDiNeXt weights are not publicly distributed. Academic requests for de-identified data may be directed to the corresponding author and are subject to institutional review and applicable data-use requirements.
 
-### License
+## License
 
 The source code is available under the [MIT License](LICENSE).
