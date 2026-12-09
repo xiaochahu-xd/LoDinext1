@@ -9,3 +9,5 @@ python eval.py --help
 ```
 
 Supply your own image root, CSV manifests and output directory at runtime. Evaluation also requires a checkpoint. Each manifest uses `sample_id,image_path,target_index`, with class indices 0–4 for band, 2, 3, 4 and 5+ lobes, respectively.
+
+`train.py` selects a checkpoint using validation accuracy. Supply `--test-csv` for evaluation after selection, or run `eval.py` with an existing checkpoint.
