@@ -90,3 +90,27 @@ def build_model(num_classes: int = 5, pretrained_path=None, *, initialize=True):
     task_ids = {id(param) for param in task}
     base = [param for param in model.parameters() if id(param) not in task_ids]
     return model, base, task
+
+
+def forward_check():
+    """Verify the five-class model with a synthetic image on CPU."""
+    model, _, _ = build_model(num_classes=5, initialize=False)
+    model.eval()
+    image = torch.randn(1, 3, 384, 384)
+    with torch.inference_mode():
+        logits = model(image)
+
+    sald_parameters = sum(parameter.numel() for parameter in model.ldme.parameters())
+    backbone_parameters = sum(parameter.numel() for parameter in model.base.parameters())
+    if tuple(logits.shape) != (1, 5) or not torch.isfinite(logits).all():
+        raise RuntimeError("Expected five finite logits for one input image.")
+    if sald_parameters != 299_179:
+        raise RuntimeError(f"Unexpected SALD parameter count: {sald_parameters:,}")
+
+    print(f"Output shape: {tuple(logits.shape)}")
+    print(f"SALD parameters: {sald_parameters:,} ({sald_parameters / backbone_parameters:.2%} of backbone)")
+
+
+if __name__ == "__main__":
+    torch.set_num_threads(min(4, torch.get_num_threads()))
+    forward_check()

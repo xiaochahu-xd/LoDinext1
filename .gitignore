@@ -2,3 +2,6 @@ __pycache__/
 *.py[cod]
 /weights/
 /outputs/
+/datasets/
+/data/splits/
+/logs/
