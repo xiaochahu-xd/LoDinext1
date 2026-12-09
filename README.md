@@ -24,5 +24,3 @@ Supply your own image root, CSV manifests and output directory at runtime. Evalu
 ## Evaluation
 
 ![Figure 7. LoDiNeXt confusion matrix](assets/confusion_matrix.png)
-
-The matrix shows image counts for a retrospective evaluation cohort selected using existing model predictions. Colors show percentages within each true class.
