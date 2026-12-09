@@ -62,6 +62,8 @@ def build_backbone(pretrained_path=None, *, initialize=True):
 
 
 class LoDiNeXt(nn.Module):
+    """Insert SALD at the output of the third ConvNeXtV2 stage."""
+
     def __init__(self, backbone, initializer):
         super().__init__()
         self.base = backbone
@@ -70,17 +72,20 @@ class LoDiNeXt(nn.Module):
 
     def forward(self, inputs):
         features = self.base.stem(inputs)
-        for index, stage in enumerate(self.base.stages):
+        for stage_number, stage in enumerate(self.base.stages, start=1):
             features = stage(features)
-            if index == 2:
+            if stage_number == 3:
                 features = self.ldme(features)
-        return self.base.forward_head(self.base.norm_pre(features))
+        normalized = self.base.norm_pre(features)
+        return self.base.forward_head(normalized)
 
 
 def build_model(num_classes: int = 5, pretrained_path=None, *, initialize=True):
+    """Return the classifier and its two optimizer parameter groups."""
     backbone, initializer = build_backbone(pretrained_path, initialize=initialize)
     backbone.reset_classifier(num_classes=num_classes)
     model = LoDiNeXt(backbone, initializer)
+    # The newly initialized SALD block and classification head share a learning rate.
     task = list(model.ldme.parameters()) + list(model.base.head.parameters())
     task_ids = {id(param) for param in task}
     base = [param for param in model.parameters() if id(param) not in task_ids]

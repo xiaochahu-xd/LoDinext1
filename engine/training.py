@@ -6,6 +6,7 @@ from torch import nn
 
 @torch.no_grad()
 def update_ema(ema, model, decay):
+    """Average trainable parameters and copy the current model buffers."""
     for average, current in zip(ema.parameters(), model.parameters()):
         average.mul_(decay).add_(current, alpha=1 - decay)
     for average, current in zip(ema.buffers(), model.buffers()):
@@ -13,9 +14,12 @@ def update_ema(ema, model, decay):
 
 
 def train_epoch(model, ema, batches, optimizer, scaler, criterion, cfg, device, epoch):
+    """Return mean loss over successful updates and the skipped batch count."""
     model.train()
     loss_sum = 0.0
-    steps = skipped = 0
+    steps = 0
+    skipped = 0
+
     for index, (images, targets, _) in enumerate(batches, 1):
         images = images.to(device, non_blocking=True)
         targets = targets.to(device, non_blocking=True)
@@ -25,19 +29,22 @@ def train_epoch(model, ema, batches, optimizer, scaler, criterion, cfg, device, 
         if not torch.isfinite(loss):
             skipped += 1
             continue
+
+        # Clip the original gradients after undoing mixed-precision scaling.
         scaler.scale(loss).backward()
         scaler.unscale_(optimizer)
-        norm = nn.utils.clip_grad_norm_(model.parameters(), cfg["clip_grad_norm"])
-        if not torch.isfinite(norm):
+        gradient_norm = nn.utils.clip_grad_norm_(model.parameters(), cfg["clip_grad_norm"])
+        if not torch.isfinite(gradient_norm):
             optimizer.zero_grad(set_to_none=True)
             if scaler.is_enabled():
                 scaler.update(new_scale=max(1., scaler.get_scale() / 2.))
             skipped += 1
             continue
-        scale = scaler.get_scale()
+        # A falling scale indicates the optimizer skipped this update.
+        previous_scale = scaler.get_scale()
         scaler.step(optimizer)
         scaler.update()
-        if scaler.get_scale() >= scale:
+        if scaler.get_scale() >= previous_scale:
             update_ema(ema, model, cfg["ema_decay"])
             steps += 1
             loss_sum += loss.item()

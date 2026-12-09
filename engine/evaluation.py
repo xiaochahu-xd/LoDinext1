@@ -35,35 +35,77 @@ def infer(model, loader, rows, device, amp):
 
 
 def summarize(predictions, classes):
+    """Summarize classification, class averages, and ordinal agreement."""
+    total = len(predictions)
+    if not total:
+        raise ValueError("Cannot summarize empty predictions")
+
     matrix = [[0] * len(classes) for _ in classes]
     for row in predictions:
         label, pred = int(row["label"]), int(row["pred_index"])
         if label not in classes or pred not in classes:
             raise ValueError("Unknown label or prediction index")
         matrix[label][pred] += 1
-    per_class = []
-    n = len(predictions)
-    correct = 0
-    for i, name in classes.items():
-        tp, support, predicted = matrix[i][i], sum(matrix[i]), sum(row[i] for row in matrix)
-        correct += tp
-        per_class.append(dict(label=i, class_name=name, total=support, correct=tp,
-                              precision=tp / max(1, predicted), recall=tp / max(1, support),
-                              f1=2 * tp / max(1, support + predicted)))
-    if not n:
-        raise ValueError("Cannot summarize empty predictions")
-    weighted = {f"weighted_{k}": sum(r[k] * r["total"] for r in per_class) / n for k in ("precision", "f1")}
-    macro = {f"macro_{k}": sum(r[k] for r in per_class) / len(classes) for k in ("precision", "recall", "f1")}
+
+    # Row totals count reference labels. Column totals count predictions.
     row_totals = [sum(row) for row in matrix]
-    col_totals = [sum(col) for col in zip(*matrix)]
-    chance_agreement = sum(a * b for a, b in zip(row_totals, col_totals)) / n**2
-    kappa = (correct / n - chance_agreement) / (1 - chance_agreement) if chance_agreement < 1 else None
-    observed = sum((i - j)**2 * count for i, row in enumerate(matrix) for j, count in enumerate(row))
-    expected = sum((i - j)**2 * a * b for i, a in enumerate(row_totals) for j, b in enumerate(col_totals)) / n
-    qwk = 1 - observed / expected if expected else None
-    return dict(total=n, correct=correct, accuracy=correct / n, **weighted, **macro,
-                cohen_kappa=kappa, quadratic_weighted_kappa=qwk,
-                confusion_matrix=matrix, per_class=per_class)
+    column_totals = [sum(column) for column in zip(*matrix)]
+    per_class = []
+    correct = 0
+    for label, name in classes.items():
+        true_positives = matrix[label][label]
+        support = row_totals[label]
+        predicted = column_totals[label]
+        correct += true_positives
+        per_class.append(
+            dict(
+                label=label,
+                class_name=name,
+                total=support,
+                correct=true_positives,
+                precision=true_positives / max(1, predicted),
+                recall=true_positives / max(1, support),
+                f1=2 * true_positives / max(1, support + predicted),
+            )
+        )
+
+    # Macro averages give each class equal weight. Weighted averages use support.
+    weighted = {
+        f"weighted_{metric}": sum(row[metric] * row["total"] for row in per_class) / total
+        for metric in ("precision", "f1")
+    }
+    macro = {
+        f"macro_{metric}": sum(row[metric] for row in per_class) / len(classes)
+        for metric in ("precision", "recall", "f1")
+    }
+    accuracy = correct / total
+    chance_agreement = sum(a * b for a, b in zip(row_totals, column_totals)) / total**2
+    kappa = (accuracy - chance_agreement) / (1 - chance_agreement) if chance_agreement < 1 else None
+
+    # Measure disagreements by the absolute difference between ordered classes.
+    counts_by_distance = [0] * len(classes)
+    expected_penalty = 0
+    for true_label, row in enumerate(matrix):
+        for predicted_label, count in enumerate(row):
+            distance = abs(true_label - predicted_label)
+            counts_by_distance[distance] += count
+            expected_penalty += distance**2 * row_totals[true_label] * column_totals[predicted_label]
+    observed_penalty = sum(distance**2 * count for distance, count in enumerate(counts_by_distance))
+    expected_penalty /= total
+    quadratic_kappa = 1 - observed_penalty / expected_penalty if expected_penalty else None
+
+    return dict(
+        total=total,
+        correct=correct,
+        accuracy=accuracy,
+        **weighted,
+        **macro,
+        cohen_kappa=kappa,
+        quadratic_weighted_kappa=quadratic_kappa,
+        counts_by_class_distance=counts_by_distance,
+        confusion_matrix=matrix,
+        per_class=per_class,
+    )
 
 
 def save_test(out, rows, metrics, name):
