@@ -11,9 +11,7 @@ from torch import nn
 
 from data.dataset import make_loader
 from data.manifest import CLASSES, load_config, read_manifest
-from engine.evaluation import infer, summarize
-from engine.training import train_epoch
-from eval import evaluate_checkpoint
+from eval import evaluate_checkpoint, infer, summarize
 from models.lodinext import build_model
 
 
@@ -23,6 +21,65 @@ def seed_all(seed):
     torch.manual_seed(seed)
     torch.backends.cudnn.benchmark = False
     torch.backends.cudnn.deterministic = True
+
+
+@torch.no_grad()
+def update_ema(ema, model, decay):
+    """Average trainable parameters and copy the current model buffers."""
+    for average, current in zip(ema.parameters(), model.parameters()):
+        average.mul_(decay).add_(current, alpha=1 - decay)
+    for average, current in zip(ema.buffers(), model.buffers()):
+        average.copy_(current)
+
+
+def train_epoch(model, ema, batches, optimizer, scaler, criterion, cfg, device, epoch):
+    """Return mean loss over successful updates and the skipped batch count."""
+    model.train()
+    loss_sum = 0.0
+    steps = 0
+    skipped = 0
+
+    for index, (images, targets, _) in enumerate(batches, 1):
+        images = images.to(device, non_blocking=True)
+        targets = targets.to(device, non_blocking=True)
+        optimizer.zero_grad(set_to_none=True)
+
+        # Train the RAW model and compute the batch loss in the configured precision.
+        with torch.autocast(device.type, dtype=torch.float16, enabled=scaler.is_enabled()):
+            logits = model(images)
+            loss = criterion(logits, targets)
+        if not torch.isfinite(loss):
+            skipped += 1
+            continue
+
+        # Clip the original gradients after undoing mixed-precision scaling.
+        scaler.scale(loss).backward()
+        scaler.unscale_(optimizer)
+        gradient_norm = nn.utils.clip_grad_norm_(model.parameters(), cfg["clip_grad_norm"])
+        if not torch.isfinite(gradient_norm):
+            optimizer.zero_grad(set_to_none=True)
+            if scaler.is_enabled():
+                scaler.update(new_scale=max(1., scaler.get_scale() / 2.))
+            skipped += 1
+            continue
+
+        # A falling scale indicates the optimizer skipped this update.
+        previous_scale = scaler.get_scale()
+        scaler.step(optimizer)
+        scaler.update()
+        if scaler.get_scale() >= previous_scale:
+            update_ema(ema, model, cfg["ema_decay"])
+            steps += 1
+            loss_sum += loss.item()
+        else:
+            skipped += 1
+
+        if index % 25 == 0 or index == len(batches):
+            print(f"epoch={epoch} batch={index}/{len(batches)} loss={loss.item():.4f} skip={skipped}", flush=True)
+
+    if not steps:
+        raise RuntimeError(f"No successful optimizer updates in epoch {epoch}")
+    return loss_sum / steps, skipped
 
 
 def save_checkpoint(output_dir, model, variant, epoch, accuracy):
@@ -95,11 +152,23 @@ def fit(args, cfg, device, train_rows, val_rows):
             print(f"Early stop at epoch {epoch}", flush=True)
             break
 
-    # Prefer EMA when both variants reach the same best validation accuracy.
-    selected = max(("ema", "raw"), key=lambda variant: best[variant][0])
-    best_acc, best_epoch = best[selected]
-    checkpoint = args.output_dir / f"best_{selected}.pth"
-    print(f"Selected {selected.upper()} at epoch {best_epoch}, validation accuracy {best_acc:.2%}", flush=True)
+    raw_accuracy, raw_epoch = best["raw"]
+    ema_accuracy, ema_epoch = best["ema"]
+    if ema_accuracy >= raw_accuracy:
+        selected_variant = "ema"
+        selected_accuracy = ema_accuracy
+        selected_epoch = ema_epoch
+    else:
+        selected_variant = "raw"
+        selected_accuracy = raw_accuracy
+        selected_epoch = raw_epoch
+
+    checkpoint = args.output_dir / f"best_{selected_variant}.pth"
+    print(
+        f"Selected {selected_variant.upper()} at epoch {selected_epoch}, "
+        f"validation accuracy {selected_accuracy:.2%}",
+        flush=True,
+    )
     print(f"Checkpoint: {checkpoint}", flush=True)
     return checkpoint
 
