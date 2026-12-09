@@ -66,6 +66,11 @@ def fit(args, cfg, device, train_rows, val_rows):
 
     candidates = {"raw": model, "ema": ema}
     best = {variant: (-1.0, 0) for variant in candidates}
+    print(
+        f"Monitoring validation accuracy from epoch 1 for RAW and EMA "
+        f"(decay={cfg['ema_decay']}, patience={cfg['patience']}).",
+        flush=True,
+    )
     for epoch in range(1, cfg["max_epochs"] + 1):
         train_loss, skipped = train_epoch(
             model, ema, train_loader, optimizer, scaler, criterion, cfg, device, epoch
@@ -101,6 +106,8 @@ def fit(args, cfg, device, train_rows, val_rows):
 
 def run(args):
     cfg = load_config(args.config)
+    if cfg.get("monitor", "val_acc") != "val_acc":
+        raise ValueError("The LoDiNeXt training protocol requires monitor=val_acc.")
     if args.output_dir.exists():
         raise FileExistsError(f"Run already exists: {args.output_dir}")
     device = torch.device(args.device)
